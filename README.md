@@ -1,6 +1,5 @@
 ﻿# Tubepulse-chrome-extension
 
----
 
 # End-to-End MLOps Pipeline for Real-Time YouTube Sentiment Analysis
 
@@ -107,3 +106,4 @@ To avoid API rate limits during training, we utilize a proxy dataset that mirror
 4. [YouTube Data API v3](https://developers.google.com/youtube/v3)
 
 5. Grinberg, M. "Flask Web Development." O'Reilly Media, 2018.
+

@@ -3,7 +3,7 @@
 
 
 
-**TubePulse** is a production-grade Machine Learning system designed to perform real-time sentiment analysis on YouTube comment streams. 
+**TubePulse**-chrome extensions is a production-grade Machine Learning system designed to perform real-time sentiment analysis on YouTube comment streams. 
 
 Unlike simple analysis tools, TubePulse demonstrates a complete **MLOps lifecycle**, integrating automated data pipelines, rigorous experiment tracking, and containerized deployment. The system evolves raw unstructured text into actionable insights using a highly optimized LightGBM classifier, served via a scalable Flask API and consumed through a bespoke Chrome Extension interface.
 
@@ -324,4 +324,5 @@ Contributions are welcome! Please follow these steps:
 
 
 ---
+
 

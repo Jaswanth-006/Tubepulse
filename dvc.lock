@@ -92,14 +92,14 @@ stages:
     outs:
     - path: experiment_info.json
       hash: md5
-      md5: 85ad5655a81e2403590f644aeaf2cb69
+      md5: 5bcc968bd8e1ec6a69d752e4349f0dda
       size: 87
   model_registration:
     cmd: python src/model/register_model.py
     deps:
     - path: experiment_info.json
       hash: md5
-      md5: 85ad5655a81e2403590f644aeaf2cb69
+      md5: 5bcc968bd8e1ec6a69d752e4349f0dda
       size: 87
     - path: src/model/register_model.py
       hash: md5

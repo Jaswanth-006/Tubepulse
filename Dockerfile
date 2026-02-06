@@ -1,11 +1,14 @@
-FROM python:3.11-slim-buster
+FROM python:3.11-slim  # (Or whatever version you use)
 
 WORKDIR /app
 
-COPY . /app
+RUN apt-get update && apt-get install -y \
+    libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
 
-RUN pip install -r requirements.txt
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
-RUN python3 -m nltk.downloader stopwords wordnet
+COPY . .
 
 CMD ["python3", "backend/main.py"]

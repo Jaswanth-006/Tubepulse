@@ -1,10 +1,10 @@
 import matplotlib
-matplotlib.use('Agg') 
+matplotlib.use('Agg')
 
 from flask import Flask, request, jsonify, send_file
 from flask_cors import CORS
 import io
-import os  
+import os
 import matplotlib.pyplot as plt
 from wordcloud import WordCloud
 import mlflow
@@ -18,10 +18,12 @@ import matplotlib.dates as mdates
 import pickle
 
 app = Flask(__name__)
-CORS(app)  
+CORS(app)
+
+model = None
+vectorizer = None
 
 def preprocess_comment(comment):
-    """Apply preprocessing transformations to a comment."""
     try:
         comment = comment.lower()
         comment = comment.strip()
@@ -39,42 +41,48 @@ def preprocess_comment(comment):
         print(f"Error in preprocessing comment: {e}")
         return comment
 
-def load_model_from_mlflow(model_name, vectorizer_path):
-    """Load the model from MLflow Server and Vectorizer from local."""
+def initialize_app():
+    global model, vectorizer
+    
+    VECTORIZER_PATH = os.path.join(os.getcwd(), "tfidf_vectorizer.pkl")
+    MODEL_NAME = "yt_chrome_plugin_model"
+    
+    print(f"Looking for vectorizer at: {VECTORIZER_PATH}")
+
     try:
         tracking_uri = os.getenv("MLFLOW_TRACKING_URI")
         if not tracking_uri:
-            raise ValueError("MLFLOW_TRACKING_URI environment variable is not set!")
-            
-        print(f" Connecting to MLflow at: {tracking_uri}")
+            print("MLFLOW_TRACKING_URI not set.")
+            return
+
+        print(f"Connecting to MLflow at: {tracking_uri}")
         mlflow.set_tracking_uri(tracking_uri)
         
-
         model_version = os.getenv("MODEL_VERSION", "1") 
-        model_uri = f"models:/{model_name}/{model_version}"
-        
-        print(f" Downloading model from: {model_uri}...")
+        model_uri = f"models:/{MODEL_NAME}/{model_version}"
+        print(f"Downloading model from: {model_uri}...")
         model = mlflow.pyfunc.load_model(model_uri)
-        print(" Model loaded successfully from MLflow.")
+        print("Model loaded successfully.")
 
-        print(f" Loading vectorizer from: {vectorizer_path}")
-        with open(vectorizer_path, 'rb') as file:
-            vectorizer = pickle.load(file)
-        print(" Vectorizer loaded successfully.")
-   
-        return model, vectorizer
+        if os.path.exists(VECTORIZER_PATH):
+            with open(VECTORIZER_PATH, 'rb') as file:
+                vectorizer = pickle.load(file)
+            print("Vectorizer loaded successfully.")
+        else:
+            print(f"Vectorizer file not found at {VECTORIZER_PATH}")
+            parent_path = os.path.join(os.getcwd(), "..", "tfidf_vectorizer.pkl")
+            if os.path.exists(parent_path):
+                print(f"Found it in parent dir: {parent_path}")
+                with open(parent_path, 'rb') as file:
+                    vectorizer = pickle.load(file)
+                print("Vectorizer loaded successfully from parent.")
+            else:
+                print("CRITICAL: Vectorizer not found anywhere.")
+
     except Exception as e:
-        print(f" Error loading model/vectorizer: {e}")
-        raise e
+        print(f"ERROR initializing app: {e}")
 
-
-MODEL_NAME = "yt_chrome_plugin_model" 
-VECTORIZER_PATH = "./tfidf_vectorizer.pkl"
-
-try:
-    model, vectorizer = load_model_from_mlflow(MODEL_NAME, VECTORIZER_PATH)
-except Exception as e:
-    print("CRITICAL ERROR: Failed to initialize app.")
+initialize_app()
 
 @app.route('/')
 def home():

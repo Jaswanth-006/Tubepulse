@@ -6,4 +6,6 @@ COPY . /app
 
 RUN pip install -r requirements.txt
 
-CMD ["python3", "app.py"]
+RUN python3 -m nltk.downloader stopwords wordnet
+
+CMD ["python3", "backend/main.py"]

@@ -8,10 +8,13 @@ import mlflow.sklearn
 from sklearn.metrics import classification_report, confusion_matrix
 from sklearn.feature_extraction.text import TfidfVectorizer
 import os
+from dotenv import load_dotenv
 import matplotlib.pyplot as plt
 import seaborn as sns
 import json
 from mlflow.models import infer_signature
+
+load_dotenv()
 
 # logging configuration
 logger = logging.getLogger('model_evaluation')
@@ -123,7 +126,8 @@ def save_model_info(run_id: str, model_path: str, file_path: str) -> None:
 
 
 def main():
-    mlflow.set_tracking_uri("http://ec2-174-129-80-72.compute-1.amazonaws.com:5000/")
+    # Load from .env (Best Practice)
+    mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI"))
 
     mlflow.set_experiment('dvc-pipeline-runs')
     

@@ -4,9 +4,13 @@ import json
 import mlflow
 import logging
 import os
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # Set up MLflow tracking URI
-mlflow.set_tracking_uri("http://ec2-174-129-80-72.compute-1.amazonaws.com:5000/")
+# Load from .env (Best Practice)
+mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI"))
 
 
 # logging configuration

@@ -1,13 +1,12 @@
-// popup.js
+
 
 document.addEventListener("DOMContentLoaded", async () => {
   const outputDiv = document.getElementById("output");
-  const API_KEY = 'AIzaSyAzKVhMkp7iSvfB6BSmWYypVbmZ8VSIQ3w';  // Replace with your actual YouTube Data API key
-  // const API_URL = 'http://my-elb-2062136355.us-east-1.elb.amazonaws.com:80';   
-  const API_URL = 'http://localhost:5000/';
-  // const API_URL = 'http://23.20.221.231:8080/';
+  const API_KEY = 'AIzaSyAzKVhMkp7iSvfB6BSmWYypVbmZ8VSIQ3w';  
+  const API_URL = 'http://34.205.106.16:5000'; 
+  
 
-  // Get the current tab's URL
+ 
   chrome.tabs.query({ active: true, currentWindow: true }, async (tabs) => {
     const url = tabs[0].url;
     const youtubeRegex = /^https:\/\/(?:www\.)?youtube\.com\/watch\?v=([\w-]{11})/;
@@ -27,7 +26,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       const predictions = await getSentimentPredictions(comments);
 
       if (predictions) {
-        // Process the predictions to get sentiment counts and sentiment data
         const sentimentCounts = { "1": 0, "0": 0, "-1": 0 };
         const sentimentData = []; // For trend graph
         const totalSentimentScore = predictions.reduce((sum, item) => sum + parseInt(item.sentiment), 0);
@@ -39,17 +37,14 @@ document.addEventListener("DOMContentLoaded", async () => {
           });
         });
 
-        // Compute metrics
         const totalComments = comments.length;
         const uniqueCommenters = new Set(comments.map(comment => comment.authorId)).size;
         const totalWords = comments.reduce((sum, comment) => sum + comment.text.split(/\s+/).filter(word => word.length > 0).length, 0);
         const avgWordLength = (totalWords / totalComments).toFixed(2);
         const avgSentimentScore = (totalSentimentScore / totalComments).toFixed(2);
 
-        // Normalize the average sentiment score to a scale of 0 to 10
         const normalizedSentimentScore = (((parseFloat(avgSentimentScore) + 1) / 2) * 10).toFixed(2);
 
-        // Add the Comment Analysis Summary section
         outputDiv.innerHTML += `
           <div class="section">
             <div class="section-title">Comment Analysis Summary</div>
@@ -74,7 +69,6 @@ document.addEventListener("DOMContentLoaded", async () => {
           </div>
         `;
 
-        // Add the Sentiment Analysis Results section with a placeholder for the chart
         outputDiv.innerHTML += `
           <div class="section">
             <div class="section-title">Sentiment Analysis Results</div>
@@ -82,30 +76,24 @@ document.addEventListener("DOMContentLoaded", async () => {
             <div id="chart-container"></div>
           </div>`;
 
-        // Fetch and display the pie chart inside the chart-container div
         await fetchAndDisplayChart(sentimentCounts);
 
-        // Add the Sentiment Trend Graph section
         outputDiv.innerHTML += `
           <div class="section">
             <div class="section-title">Sentiment Trend Over Time</div>
             <div id="trend-graph-container"></div>
           </div>`;
 
-        // Fetch and display the sentiment trend graph
         await fetchAndDisplayTrendGraph(sentimentData);
 
-        // Add the Word Cloud section
         outputDiv.innerHTML += `
           <div class="section">
             <div class="section-title">Comment Wordcloud</div>
             <div id="wordcloud-container"></div>
           </div>`;
 
-        // Fetch and display the word cloud inside the wordcloud-container div
         await fetchAndDisplayWordCloud(comments.map(comment => comment.text));
 
-        // Add the top comments section
         outputDiv.innerHTML += `
           <div class="section">
             <div class="section-title">Top 25 Comments with Sentiments</div>
@@ -157,7 +145,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       });
       const result = await response.json();
       if (response.ok) {
-        return result; // The result now includes sentiment and timestamp
+        return result; 
       } else {
         throw new Error(result.error || 'Error fetching predictions');
       }
@@ -184,7 +172,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       img.src = imgURL;
       img.style.width = '100%';
       img.style.marginTop = '20px';
-      // Append the image to the chart-container div
       const chartContainer = document.getElementById('chart-container');
       chartContainer.appendChild(img);
     } catch (error) {
@@ -209,7 +196,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       img.src = imgURL;
       img.style.width = '100%';
       img.style.marginTop = '20px';
-      // Append the image to the wordcloud-container div
       const wordcloudContainer = document.getElementById('wordcloud-container');
       wordcloudContainer.appendChild(img);
     } catch (error) {
@@ -234,7 +220,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       img.src = imgURL;
       img.style.width = '100%';
       img.style.marginTop = '20px';
-      // Append the image to the trend-graph-container div
       const trendGraphContainer = document.getElementById('trend-graph-container');
       trendGraphContainer.appendChild(img);
     } catch (error) {

@@ -1,9 +1,10 @@
 import matplotlib
-matplotlib.use('Agg')  # Use non-interactive backend before importing pyplot
+matplotlib.use('Agg') 
 
 from flask import Flask, request, jsonify, send_file
 from flask_cors import CORS
 import io
+import os  
 import matplotlib.pyplot as plt
 from wordcloud import WordCloud
 import mlflow
@@ -17,17 +18,14 @@ import matplotlib.dates as mdates
 import pickle
 
 app = Flask(__name__)
-CORS(app)  # Enable CORS for all routes
+CORS(app)  
 
 def preprocess_comment(comment):
     """Apply preprocessing transformations to a comment."""
     try:
         comment = comment.lower()
-
         comment = comment.strip()
-
         comment = re.sub(r'\n', ' ', comment)
-
         comment = re.sub(r'[^A-Za-z0-9\s!?.,]', '', comment)
 
         stop_words = set(stopwords.words('english')) - {'not', 'but', 'however', 'no', 'yet'}
@@ -41,48 +39,46 @@ def preprocess_comment(comment):
         print(f"Error in preprocessing comment: {e}")
         return comment
 
-
-
-# def load_model_and_vectorizer(model_name, model_version, vectorizer_path):
-
-#     mlflow.set_tracking_uri("http://ec2-174-129-80-72.compute-1.amazonaws.com:5000/") 
-#     client = MlflowClient()
-#     model_uri = f"models:/{model_name}/{model_version}"
-#     model = mlflow.pyfunc.load_model(model_uri)
-#     with open(vectorizer_path, 'rb') as file:
-#         vectorizer = pickle.load(file)
-   
-#     return model, vectorizer
-
-# Initialize the model and vectorizer
-#model, vectorizer = load_model_and_vectorizer("yt_chrome_plugin_model", "1", "./tfidf_vectorizer.pkl")  # Update paths and versions as needed
-
-
-
-def load_model(model_path, vectorizer_path):
-    """Load the trained model."""
+def load_model_from_mlflow(model_name, vectorizer_path):
+    """Load the model from MLflow Server and Vectorizer from local."""
     try:
-        with open(model_path, 'rb') as file:
-            model = pickle.load(file)
+        tracking_uri = os.getenv("MLFLOW_TRACKING_URI")
+        if not tracking_uri:
+            raise ValueError("MLFLOW_TRACKING_URI environment variable is not set!")
+            
+        print(f" Connecting to MLflow at: {tracking_uri}")
+        mlflow.set_tracking_uri(tracking_uri)
         
+
+        model_version = os.getenv("MODEL_VERSION", "1") 
+        model_uri = f"models:/{model_name}/{model_version}"
+        
+        print(f" Downloading model from: {model_uri}...")
+        model = mlflow.pyfunc.load_model(model_uri)
+        print(" Model loaded successfully from MLflow.")
+
+        print(f" Loading vectorizer from: {vectorizer_path}")
         with open(vectorizer_path, 'rb') as file:
             vectorizer = pickle.load(file)
-      
+        print(" Vectorizer loaded successfully.")
+   
         return model, vectorizer
     except Exception as e:
-        raise
+        print(f" Error loading model/vectorizer: {e}")
+        raise e
 
 
-# Initialize the model and vectorizer
-model, vectorizer = load_model("./lgbm_model.pkl", "./tfidf_vectorizer.pkl")  
+MODEL_NAME = "yt_chrome_plugin_model" 
+VECTORIZER_PATH = "./tfidf_vectorizer.pkl"
 
-
+try:
+    model, vectorizer = load_model_from_mlflow(MODEL_NAME, VECTORIZER_PATH)
+except Exception as e:
+    print("CRITICAL ERROR: Failed to initialize app.")
 
 @app.route('/')
 def home():
-    return "Welcome to our flask api"
-
-
+    return "Welcome to TubePulse Flask API (Connected to MLflow)"
 
 @app.route('/predict_with_timestamps', methods=['POST'])
 def predict_with_timestamps():
@@ -96,62 +92,42 @@ def predict_with_timestamps():
         comments = [item['text'] for item in comments_data]
         timestamps = [item['timestamp'] for item in comments_data]
 
-        # Preprocess each comment before vectorizing
         preprocessed_comments = [preprocess_comment(comment) for comment in comments]
         
-        # Transform comments using the vectorizer
         transformed_comments = vectorizer.transform(preprocessed_comments)
 
-        # Convert the sparse matrix to dense format
-        dense_comments = transformed_comments.toarray()  # Convert to dense array
+        dense_comments = transformed_comments.toarray()
         
-        # Make predictions
-        predictions = model.predict(dense_comments).tolist()  # Convert to list
+        predictions = model.predict(dense_comments).tolist()
         
-        # Convert predictions to strings for consistency
         predictions = [str(pred) for pred in predictions]
     except Exception as e:
         return jsonify({"error": f"Prediction failed: {str(e)}"}), 500
     
-    # Return the response with original comments, predicted sentiments, and timestamps
     response = [{"comment": comment, "sentiment": sentiment, "timestamp": timestamp} for comment, sentiment, timestamp in zip(comments, predictions, timestamps)]
     return jsonify(response)
-
-
 
 @app.route('/predict', methods=['POST'])
 def predict():
     data = request.json
     comments = data.get('comments')
-    print("i am the comment: ",comments)
-    print("i am the comment type: ",type(comments))
     
     if not comments:
         return jsonify({"error": "No comments provided"}), 400
 
     try:
-        # Preprocess each comment before vectorizing
         preprocessed_comments = [preprocess_comment(comment) for comment in comments]
         
-        # Transform comments using the vectorizer
         transformed_comments = vectorizer.transform(preprocessed_comments)
 
-        # Convert the sparse matrix to dense format
-        dense_comments = transformed_comments.toarray()  # Convert to dense array
+        dense_comments = transformed_comments.toarray()
         
-        # Make predictions
-        predictions = model.predict(dense_comments).tolist()  # Convert to list
-        
-        # Convert predictions to strings for consistency
-        # predictions = [str(pred) for pred in predictions]
+        predictions = model.predict(dense_comments).tolist()
     except Exception as e:
         return jsonify({"error": f"Prediction failed: {str(e)}"}), 500
     
-    # Return the response with original comments and predicted sentiments
     response = [{"comment": comment, "sentiment": sentiment} for comment, sentiment in zip(comments, predictions)]
     return jsonify(response)
-
-
 
 @app.route('/generate_chart', methods=['POST'])
 def generate_chart():
@@ -162,7 +138,6 @@ def generate_chart():
         if not sentiment_counts:
             return jsonify({"error": "No sentiment counts provided"}), 400
 
-        # Prepare data for the pie chart
         labels = ['Positive', 'Neutral', 'Negative']
         sizes = [
             int(sentiment_counts.get('1', 0)),
@@ -172,9 +147,8 @@ def generate_chart():
         if sum(sizes) == 0:
             raise ValueError("Sentiment counts sum to zero")
         
-        colors = ['#36A2EB', '#C9CBCF', '#FF6384']  # Blue, Gray, Red
+        colors = ['#36A2EB', '#C9CBCF', '#FF6384'] 
 
-        # Generate the pie chart
         plt.figure(figsize=(6, 6))
         plt.pie(
             sizes,
@@ -184,15 +158,13 @@ def generate_chart():
             startangle=140,
             textprops={'color': 'w'}
         )
-        plt.axis('equal')  # Equal aspect ratio ensures that pie is drawn as a circle.
+        plt.axis('equal')
 
-        # Save the chart to a BytesIO object
         img_io = io.BytesIO()
         plt.savefig(img_io, format='PNG', transparent=True)
         img_io.seek(0)
         plt.close()
 
-        # Return the image as a response
         return send_file(img_io, mimetype='image/png')
     except Exception as e:
         app.logger.error(f"Error in /generate_chart: {e}")
@@ -207,13 +179,9 @@ def generate_wordcloud():
         if not comments:
             return jsonify({"error": "No comments provided"}), 400
 
-        # Preprocess comments
         preprocessed_comments = [preprocess_comment(comment) for comment in comments]
-
-        # Combine all comments into a single string
         text = ' '.join(preprocessed_comments)
 
-        # Generate the word cloud
         wordcloud = WordCloud(
             width=800,
             height=400,
@@ -223,12 +191,10 @@ def generate_wordcloud():
             collocations=False
         ).generate(text)
 
-        # Save the word cloud to a BytesIO object
         img_io = io.BytesIO()
         wordcloud.to_image().save(img_io, format='PNG')
         img_io.seek(0)
 
-        # Return the image as a response
         return send_file(img_io, mimetype='image/png')
     except Exception as e:
         app.logger.error(f"Error in /generate_wordcloud: {e}")
@@ -243,44 +209,26 @@ def generate_trend_graph():
         if not sentiment_data:
             return jsonify({"error": "No sentiment data provided"}), 400
 
-        # Convert sentiment_data to DataFrame
         df = pd.DataFrame(sentiment_data)
         df['timestamp'] = pd.to_datetime(df['timestamp'])
-
-        # Set the timestamp as the index
         df.set_index('timestamp', inplace=True)
-
-        # Ensure the 'sentiment' column is numeric
         df['sentiment'] = df['sentiment'].astype(int)
 
-        # Map sentiment values to labels
         sentiment_labels = {-1: 'Negative', 0: 'Neutral', 1: 'Positive'}
 
-        # Resample the data over monthly intervals and count sentiments
         monthly_counts = df.resample('M')['sentiment'].value_counts().unstack(fill_value=0)
-
-        # Calculate total counts per month
         monthly_totals = monthly_counts.sum(axis=1)
-
-        # Calculate percentages
         monthly_percentages = (monthly_counts.T / monthly_totals).T * 100
 
-        # Ensure all sentiment columns are present
         for sentiment_value in [-1, 0, 1]:
             if sentiment_value not in monthly_percentages.columns:
                 monthly_percentages[sentiment_value] = 0
 
-        # Sort columns by sentiment value
         monthly_percentages = monthly_percentages[[-1, 0, 1]]
 
-        # Plotting
         plt.figure(figsize=(12, 6))
 
-        colors = {
-            -1: 'red',     # Negative sentiment
-            0: 'gray',     # Neutral sentiment
-            1: 'green'     # Positive sentiment
-        }
+        colors = {-1: 'red', 0: 'gray', 1: 'green'}
 
         for sentiment_value in [-1, 0, 1]:
             plt.plot(
@@ -298,26 +246,21 @@ def generate_trend_graph():
         plt.grid(True)
         plt.xticks(rotation=45)
 
-        # Format the x-axis dates
         plt.gca().xaxis.set_major_formatter(mdates.DateFormatter('%Y-%m'))
         plt.gca().xaxis.set_major_locator(mdates.AutoDateLocator(maxticks=12))
 
         plt.legend()
         plt.tight_layout()
 
-        # Save the trend graph to a BytesIO object
         img_io = io.BytesIO()
         plt.savefig(img_io, format='PNG')
         img_io.seek(0)
         plt.close()
 
-        # Return the image as a response
         return send_file(img_io, mimetype='image/png')
     except Exception as e:
         app.logger.error(f"Error in /generate_trend_graph: {e}")
         return jsonify({"error": f"Trend graph generation failed: {str(e)}"}), 500
-
-
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=True)

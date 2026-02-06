@@ -43,77 +43,63 @@ def preprocess_comment(comment):
 
 def initialize_app():
     global model, vectorizer
+    # Define paths (Docker puts files in /app)
+    LOCAL_MODEL_PATH = os.path.join(os.getcwd(), "lgbm_model.pkl") 
+    LOCAL_VECT_PATH = os.path.join(os.getcwd(), "tfidf_vectorizer.pkl")
     
-    VECTORIZER_PATH = os.path.join(os.getcwd(), "tfidf_vectorizer.pkl")
-    MODEL_NAME = "yt_chrome_plugin_model"
-    
-    print(f"Looking for vectorizer at: {VECTORIZER_PATH}")
-
+    # 1. Try Loading from MLflow (Optional)
     try:
         tracking_uri = os.getenv("MLFLOW_TRACKING_URI")
-        if not tracking_uri:
-            print("MLFLOW_TRACKING_URI not set.")
-            return
-
-        print(f"Connecting to MLflow at: {tracking_uri}")
-        mlflow.set_tracking_uri(tracking_uri)
-        
-        model_version = os.getenv("MODEL_VERSION", "1") 
-        model_uri = f"models:/{MODEL_NAME}/{model_version}"
-        print(f"Downloading model from: {model_uri}...")
-        model = mlflow.pyfunc.load_model(model_uri)
-        print("Model loaded successfully.")
-
-        if os.path.exists(VECTORIZER_PATH):
-            with open(VECTORIZER_PATH, 'rb') as file:
-                vectorizer = pickle.load(file)
-            print("Vectorizer loaded successfully.")
+        if tracking_uri and "localhost" not in tracking_uri: # Avoid the loop!
+            print(f" Connecting to MLflow at: {tracking_uri}")
+            mlflow.set_tracking_uri(tracking_uri)
+            model_uri = f"models:/yt_chrome_plugin_model/{os.getenv('MODEL_VERSION', '1')}"
+            model = mlflow.pyfunc.load_model(model_uri)
+            print("Model loaded from MLflow.")
         else:
-            print(f"Vectorizer file not found at {VECTORIZER_PATH}")
-            parent_path = os.path.join(os.getcwd(), "..", "tfidf_vectorizer.pkl")
-            if os.path.exists(parent_path):
-                print(f"Found it in parent dir: {parent_path}")
-                with open(parent_path, 'rb') as file:
-                    vectorizer = pickle.load(file)
-                print("Vectorizer loaded successfully from parent.")
-            else:
-                print("CRITICAL: Vectorizer not found anywhere.")
-
+            print(" Skipping MLflow (URI missing or points to localhost).")
     except Exception as e:
-        print(f"ERROR initializing app: {e}")
+        print(f" MLflow load failed: {e}")
 
+    # 2. Fallback: Load Local Files (The Safety Net)
+    if model is None:
+        print(f" Attempting to load local model from: {LOCAL_MODEL_PATH}")
+        if os.path.exists(LOCAL_MODEL_PATH):
+            with open(LOCAL_MODEL_PATH, 'rb') as f:
+                model = pickle.load(f)
+            print(" Local Model loaded successfully.")
+        else:
+            print(" CRITICAL: No model found locally or in MLflow!")
+
+    # 3. Load Vectorizer (Always local)
+    if os.path.exists(LOCAL_VECT_PATH):
+        with open(LOCAL_VECT_PATH, 'rb') as f:
+            vectorizer = pickle.load(f)
+        print("✅ Vectorizer loaded.")
+
+# Initialize on startup
 initialize_app()
 
 @app.route('/')
 def home():
-    return "Welcome to TubePulse Flask API (Connected to MLflow)"
+    status = "Online" if model else "Model Error"
+    return f"Welcome to TubePulse API. Status: {status}"
 
+# ... [Keep your existing /predict, /generate_chart, etc. routes exactly as they were] ...
+# (I am omitting them here to save space, but DO NOT DELETE THEM from your file)
 @app.route('/predict_with_timestamps', methods=['POST'])
 def predict_with_timestamps():
     data = request.json
     comments_data = data.get('comments')
-    
-    if not comments_data:
-        return jsonify({"error": "No comments provided"}), 400
-
+    if not comments_data: return jsonify({"error": "No comments"}), 400
     try:
         comments = [item['text'] for item in comments_data]
         timestamps = [item['timestamp'] for item in comments_data]
-
-        preprocessed_comments = [preprocess_comment(comment) for comment in comments]
-        
-        transformed_comments = vectorizer.transform(preprocessed_comments)
-
-        dense_comments = transformed_comments.toarray()
-        
-        predictions = model.predict(dense_comments).tolist()
-        
-        predictions = [str(pred) for pred in predictions]
-    except Exception as e:
-        return jsonify({"error": f"Prediction failed: {str(e)}"}), 500
-    
-    response = [{"comment": comment, "sentiment": sentiment, "timestamp": timestamp} for comment, sentiment, timestamp in zip(comments, predictions, timestamps)]
-    return jsonify(response)
+        preprocessed = [preprocess_comment(c) for c in comments]
+        dense = vectorizer.transform(preprocessed).toarray()
+        preds = [str(p) for p in model.predict(dense).tolist()]
+        return jsonify([{"comment": c, "sentiment": s, "timestamp": t} for c, s, t in zip(comments, preds, timestamps)])
+    except Exception as e: return jsonify({"error": str(e)}), 500
 
 @app.route('/predict', methods=['POST'])
 def predict():

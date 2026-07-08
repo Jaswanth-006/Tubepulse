@@ -16,6 +16,10 @@ from nltk.stem import WordNetLemmatizer
 from mlflow.tracking import MlflowClient
 import matplotlib.dates as mdates
 import pickle
+import requests
+from dotenv import load_dotenv
+
+load_dotenv()
 
 app = Flask(__name__)
 CORS(app)
@@ -84,6 +88,49 @@ initialize_app()
 def home():
     status = "Online" if model else "Model Error"
     return f"Welcome to TubePulse API. Status: {status}"
+
+@app.route('/fetch_comments', methods=['GET'])
+def fetch_comments():
+    video_id = request.args.get('videoId')
+    if not video_id:
+        return jsonify({"error": "No videoId provided"}), 400
+    
+    api_key = os.getenv("YOUTUBE_API_KEY")
+    if not api_key:
+        return jsonify({"error": "YOUTUBE_API_KEY is not configured on the backend"}), 500
+    
+    comments = []
+    page_token = ""
+    try:
+        while len(comments) < 500:
+            url = f"https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&videoId={video_id}&maxResults=100&key={api_key}"
+            if page_token:
+                url += f"&pageToken={page_token}"
+            response = requests.get(url)
+            data = response.json()
+            if response.status_code != 200:
+                if comments:
+                    break
+                return jsonify({"error": data.get("error", {}).get("message", "YouTube API error")}), response.status_code
+            
+            if 'items' in data:
+                for item in data['items']:
+                    snippet = item['snippet']['topLevelComment']['snippet']
+                    comment_text = snippet['textOriginal']
+                    timestamp = snippet['publishedAt']
+                    author_id = snippet.get('authorChannelId', {}).get('value', 'Unknown')
+                    comments.append({
+                        "text": comment_text,
+                        "timestamp": timestamp,
+                        "authorId": author_id
+                    })
+            page_token = data.get('nextPageToken')
+            if not page_token:
+                break
+        return jsonify(comments)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
 
 # ... [Keep your existing /predict, /generate_chart, etc. routes exactly as they were] ...
 # (I am omitting them here to save space, but DO NOT DELETE THEM from your file)
@@ -257,4 +304,5 @@ def generate_trend_graph():
         return jsonify({"error": f"Trend graph generation failed: {str(e)}"}), 500
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    debug_mode = os.getenv("FLASK_DEBUG", "False").lower() == "true"
+    app.run(host='0.0.0.0', port=5000, debug=debug_mode)

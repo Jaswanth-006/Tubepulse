@@ -2,8 +2,32 @@
 
 document.addEventListener("DOMContentLoaded", async () => {
   const outputDiv = document.getElementById("output");
-  const API_KEY = 'AIzaSyAzKVhMkp7iSvfB6BSmWYypVbmZ8VSIQ3w';  
-  const API_URL = 'http://34.205.106.16:5000'; 
+  const apiUrlInput = document.getElementById("apiUrlInput");
+  const saveSettingsBtn = document.getElementById("saveSettingsBtn");
+
+  let API_URL = 'http://34.205.106.16:5000';
+  try {
+    const result = await chrome.storage.local.get("apiUrl");
+    if (result.apiUrl) {
+      API_URL = result.apiUrl;
+    }
+  } catch (err) {
+    console.error("Error accessing chrome.storage:", err);
+  }
+
+  if (apiUrlInput) {
+    apiUrlInput.value = API_URL;
+  }
+
+  if (saveSettingsBtn && apiUrlInput) {
+    saveSettingsBtn.addEventListener("click", async () => {
+      const newUrl = apiUrlInput.value.trim();
+      if (newUrl) {
+        await chrome.storage.local.set({ apiUrl: newUrl });
+        window.location.reload();
+      }
+    });
+  }
   
 
  
@@ -112,28 +136,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   async function fetchComments(videoId) {
-    let comments = [];
-    let pageToken = "";
     try {
-      while (comments.length < 500) {
-        const response = await fetch(`https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&videoId=${videoId}&maxResults=100&pageToken=${pageToken}&key=${API_KEY}`);
-        const data = await response.json();
-        if (data.items) {
-          data.items.forEach(item => {
-            const commentText = item.snippet.topLevelComment.snippet.textOriginal;
-            const timestamp = item.snippet.topLevelComment.snippet.publishedAt;
-            const authorId = item.snippet.topLevelComment.snippet.authorChannelId?.value || 'Unknown';
-            comments.push({ text: commentText, timestamp: timestamp, authorId: authorId });
-          });
-        }
-        pageToken = data.nextPageToken;
-        if (!pageToken) break;
+      const response = await fetch(`${API_URL}/fetch_comments?videoId=${videoId}`);
+      const data = await response.json();
+      if (response.ok) {
+        return data;
+      } else {
+        throw new Error(data.error || 'Failed to fetch comments from backend');
       }
     } catch (error) {
       console.error("Error fetching comments:", error);
-      outputDiv.innerHTML += "<p>Error fetching comments.</p>";
+      outputDiv.innerHTML += `<p>Error fetching comments: ${error.message}</p>`;
+      return [];
     }
-    return comments;
   }
 
   async function getSentimentPredictions(comments) {

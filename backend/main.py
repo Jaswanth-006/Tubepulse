@@ -5,6 +5,9 @@ from flask import Flask, request, jsonify, send_file
 from flask_cors import CORS
 import io
 import os
+import requests
+
+YOUTUBE_API_KEY = os.environ.get('YOUTUBE_API_KEY', '')
 import matplotlib.pyplot as plt
 from wordcloud import WordCloud
 import mlflow
@@ -87,6 +90,38 @@ def home():
 
 # ... [Keep your existing /predict, /generate_chart, etc. routes exactly as they were] ...
 # (I am omitting them here to save space, but DO NOT DELETE THEM from your file)
+
+@app.route('/fetch_comments', methods=['GET'])
+def fetch_comments():
+    video_id = request.args.get('videoId')
+    if not video_id:
+        return jsonify({"error": "No videoId provided"}), 400
+    if not YOUTUBE_API_KEY:
+        return jsonify({"error": "YouTube API key not configured on server"}), 500
+    
+    comments = []
+    page_token = ""
+    try:
+        while len(comments) < 500:
+            url = f"https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&videoId={video_id}&maxResults=100&pageToken={page_token}&key={YOUTUBE_API_KEY}"
+            response = requests.get(url)
+            data = response.json()
+            if 'items' in data:
+                for item in data['items']:
+                    snippet = item['snippet']['topLevelComment']['snippet']
+                    comments.append({
+                        "text": snippet.get('textOriginal', ''),
+                        "timestamp": snippet.get('publishedAt', ''),
+                        "authorId": snippet.get('authorChannelId', {}).get('value', 'Unknown')
+                    })
+            page_token = data.get('nextPageToken', "")
+            if not page_token:
+                break
+        return jsonify(comments)
+    except Exception as e:
+        app.logger.error(f"Error in /fetch_comments: {e}")
+        return jsonify({"error": str(e)}), 500
+
 @app.route('/predict_with_timestamps', methods=['POST'])
 def predict_with_timestamps():
     data = request.json

@@ -1,13 +1,26 @@
-
-
 document.addEventListener("DOMContentLoaded", async () => {
   const outputDiv = document.getElementById("output");
   const API_KEY = 'AIzaSyAzKVhMkp7iSvfB6BSmWYypVbmZ8VSIQ3w';  
-  const API_URL = 'http://localhost:5000'; // Replace with your backend URL 
-  
+  chrome.storage.local.get(['apiUrl'], async (result) => {
+    const API_URL = result.apiUrl || 'http://localhost:5000';
+    
+    // Setup Settings UI
+    const apiUrlInput = document.getElementById('apiUrlInput');
+    if (apiUrlInput) {
+      apiUrlInput.value = API_URL;
+      document.getElementById('saveApiUrlBtn').addEventListener('click', () => {
+        const newUrl = apiUrlInput.value.trim();
+        if (newUrl) {
+          chrome.storage.local.set({apiUrl: newUrl}, () => {
+            const msg = document.getElementById('saveMsg');
+            msg.style.display = 'block';
+            setTimeout(() => msg.style.display = 'none', 2000);
+          });
+        }
+      });
+    }
 
- 
-  chrome.tabs.query({ active: true, currentWindow: true }, async (tabs) => {
+    chrome.tabs.query({ active: true, currentWindow: true }, async (tabs) => {
     const url = tabs[0].url;
     const youtubeRegex = /^https:\/\/(?:www\.)?youtube\.com\/watch\?v=([\w-]{11})/;
     const match = url.match(youtubeRegex);
@@ -227,4 +240,5 @@ document.addEventListener("DOMContentLoaded", async () => {
       outputDiv.innerHTML += "<p>Error fetching trend graph image.</p>";
     }
   }
+  }); // End of chrome.storage.local.get
 });

@@ -1,0 +1,11 @@
+.git
+.github
+.dvc
+data/
+notebooks/
+*.pkl
+*.png
+*.log
+venv/
+__pycache__/
+*.egg-info/

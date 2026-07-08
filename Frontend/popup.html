@@ -75,6 +75,18 @@
 <body>
   <h1>YouTube Comment Insights</h1>
   <div id="output" class="section"></div>
+  
+  <div class="section" style="border-top: 1px solid #444; margin-top: 15px; padding-top: 10px;">
+    <details>
+      <summary style="cursor: pointer; font-size: 12px; color: #0099ff;">Settings</summary>
+      <div style="margin-top: 8px;">
+        <label for="apiUrlInput" style="font-size: 11px; display: block; margin-bottom: 4px;">Backend API URL:</label>
+        <input type="text" id="apiUrlInput" style="width: 100%; background: #333; color: #fff; border: 1px solid #555; border-radius: 4px; padding: 4px; box-sizing: border-box; font-size: 11px;" value="http://34.205.106.16:5000">
+        <button id="saveSettingsBtn" style="margin-top: 6px; background: #0099ff; color: #fff; border: none; border-radius: 4px; padding: 4px 8px; cursor: pointer; font-size: 11px; width: 100%;">Save</button>
+      </div>
+    </details>
+  </div>
+
   <script src="popup.js"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@
 document.addEventListener("DOMContentLoaded", async () => {
   const outputDiv = document.getElementById("output");
   const API_KEY = 'AIzaSyAzKVhMkp7iSvfB6BSmWYypVbmZ8VSIQ3w';  
-  const API_URL = 'http://34.205.106.16:5000'; 
+  const API_URL = 'http://localhost:5000'; // Replace with your backend URL 
   
 
  

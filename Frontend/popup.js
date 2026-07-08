@@ -2,7 +2,7 @@
 
 document.addEventListener("DOMContentLoaded", async () => {
   const outputDiv = document.getElementById("output");
-  const API_KEY = 'AIzaSyAzKVhMkp7iSvfB6BSmWYypVbmZ8VSIQ3w';  
+  const API_KEY = 'YOUR_YOUTUBE_API_KEY'; // Replace with your actual YouTube Data API key  
   const API_URL = 'http://34.205.106.16:5000'; 
   
 

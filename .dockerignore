@@ -1,1 +1,6 @@
-.git\n.github\n.dvc\nnotebooks/\n*.md\nLICENSE\n
+.git
+.github
+.dvc
+notebooks/
+*.md
+LICENSE

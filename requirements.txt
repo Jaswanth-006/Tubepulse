@@ -1,4 +1,4 @@
-﻿boto3==1.35.36
+boto3==1.35.36
 scikit-learn==1.5.2
 Flask==3.0.3
 Flask_Cors==5.0.0
@@ -13,4 +13,5 @@ numpy==2.1.2
 pandas==2.2.3
 wordcloud==1.9.3
 seaborn==0.13.2
+requests>=2.32.3
 -e .
